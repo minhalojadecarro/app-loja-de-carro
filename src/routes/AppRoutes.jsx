@@ -13,7 +13,7 @@ import Sobre from '../pages/Sobre';
 import Configuracoes from '../pages/Configuracoes';
 import Relatorios from '../pages/Relatorios';
 import Planos from '../components/Planos';
-import Auth from '../components/Auth';
+import Auth from '../components/auth';
 import Assinatura from '../Assinatura';
 import DashboardFinanceiro from '../pages/DashboardFinanceiro';
 import ResetPassword from '../pages/ResetPassword';
