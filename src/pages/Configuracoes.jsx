@@ -198,15 +198,30 @@ export default function Configuracoes({ session, tenant, onTenantUpdated }) {
       // Atualiza estados locais e caches
       setLogoUrl(novaLogoUrl);
       setLogoFile(null);
+
+      if (fotoPreview) {
+        URL.revokeObjectURL(fotoPreview);
+        setFotoPreview(null);
+      }
       setFotoPerfilUrl(novaFotoUrl);
       setFotoFile(null);
+
       setCapaVitrineUrl(novaCapaUrl);
       setCapaFile(null);
 
-      localStorage.setItem('tenant_logo_cache', novaLogoUrl);
-      localStorage.setItem('tenant_nome_cache', nomeLoja);
+      localStorage.removeItem('tenant_logo_cache');
+      localStorage.removeItem('tenant_foto_perfil_cache');
+      localStorage.removeItem('tenant_nome_cache');
 
-      window.dispatchEvent(new Event('tenantUpdatedInstant'));
+      window.dispatchEvent(
+        new CustomEvent('tenantUpdatedInstant', {
+          detail: {
+            logo_url: novaLogoUrl,
+            foto_perfil_url: novaFotoUrl,
+            nome_loja: nomeLoja,
+          },
+        })
+      );
 
       if (onTenantUpdated && tenantUpdatedData) {
         onTenantUpdated(tenantUpdatedData);
@@ -250,10 +265,11 @@ export default function Configuracoes({ session, tenant, onTenantUpdated }) {
               flexShrink: 0
             }}>
               {(fotoPreview || fotoPerfilUrl) ? (
-                <img 
-                  src={fotoPreview || fotoPerfilUrl} 
-                  alt="Avatar" 
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                <img
+                  key={fotoPreview || fotoPerfilUrl}
+                  src={fotoPreview || fotoPerfilUrl}
+                  alt="Avatar"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               ) : (
                 <span style={{ fontSize: '24px', fontWeight: 'bold', color: '#60a5fa' }}>
@@ -262,43 +278,41 @@ export default function Configuracoes({ session, tenant, onTenantUpdated }) {
               )}
             </div>
 
-            <label 
-              htmlFor="foto-upload" 
-              style={{
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '14px',
-                border: '2px dashed #3b82f6',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(59, 130, 246, 0.05)',
-                cursor: 'pointer',
-                textAlign: 'center'
-              }}
-            >
-              <span style={{ fontSize: '13px', fontWeight: '600', color: '#60a5fa' }}>
-                {fotoFile ? fotoFile.name : 'Clique para alterar a foto de perfil'}
-              </span>
-              <span style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', marginBottom: '8px' }}>
-                Recomendado: Imagem quadrada (PNG ou JPG)
-              </span>
-
-              <div style={{ position: 'relative', overflow: 'hidden', display: 'inline-block' }}>
+            <div style={{ flex: 1 }}>
+              <label
+                htmlFor="foto-upload"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '14px',
+                  border: '2px dashed #3b82f6',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                  cursor: 'pointer',
+                  textAlign: 'center'
+                }}
+              >
+                <span style={{ fontSize: '13px', fontWeight: '600', color: '#60a5fa' }}>
+                  {fotoFile ? fotoFile.name : 'Clique para alterar a foto de perfil'}
+                </span>
+                <span style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', marginBottom: '8px' }}>
+                  Recomendado: Imagem quadrada (PNG ou JPG)
+                </span>
                 <span className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded-lg text-xs">
                   Selecionar Foto
                 </span>
+              </label>
 
-                <input 
-                  id="foto-upload"
-                  type="file" 
-                  accept="image/*" 
-                  onChange={handleFotoChange} 
-                  style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }}
-                />
-              </div>
-            </label>
+              <input
+                id="foto-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleFotoChange}
+                style={{ display: 'none' }}
+              />
+            </div>
           </div>
         </div>
 

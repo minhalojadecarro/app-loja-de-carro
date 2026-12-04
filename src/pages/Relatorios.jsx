@@ -103,8 +103,17 @@ export default function Relatorios({ session, tenant }) {
         veiculosMap[v.id] = v;
       });
 
+      // Filtra apenas vendas efetivamente fechadas (exclui 'Em Acompanhamento')
+      const vendasConcluidas = dadosFinanceiros.filter(item => {
+        const veiculo = veiculosMap[item.veiculo_id];
+        if (item.status_venda) {
+          return item.status_venda === 'Vendido';
+        }
+        return veiculo?.status === 'Vendido';
+      });
+
       // 3. Mescla os dados calculando o custo total e o lucro líquido individual
-      const vendasFormatadas = dadosFinanceiros.map(item => {
+      const vendasFormatadas = vendasConcluidas.map(item => {
         const veiculo = veiculosMap[item.veiculo_id] || {};
         
         const valorVenda = Number(item.valor_venda_real || 0);
@@ -138,14 +147,11 @@ export default function Relatorios({ session, tenant }) {
   }, [tenant, userId]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (isAdmin) {
-        carregarMetricasSaaS();
-      } else {
-        fetchVendasLojista();
-      }
-    }, 0);
-    return () => clearTimeout(timer);
+    if (isAdmin) {
+      carregarMetricasSaaS();
+    } else {
+      fetchVendasLojista();
+    }
   }, [isAdmin, carregarMetricasSaaS, fetchVendasLojista]);
 
   const tenantsAdminFiltrados = tenantsAdmin.filter((t) => {
@@ -350,7 +356,7 @@ export default function Relatorios({ session, tenant }) {
 
         <div className="bg-gray-900 print:bg-white print:border-gray-300 border border-gray-800 p-6 rounded-2xl shadow-xl">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400 print:text-gray-600">Lucro Líquido Total</h3>
-          <p className="text-2xl font-black text-emerald-400 print:text-emerald-600 mt-3">
+          <p className={`text-2xl font-black mt-3 ${lucroTotalGeral >= 0 ? 'text-emerald-400 print:text-emerald-600' : 'text-red-400 print:text-red-600'}`}>
             {loadingLojista ? '...' : lucroTotalGeral.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
           </p>
           <p className="text-xs text-gray-500 mt-2">Retorno líquido consolidado</p>
@@ -392,13 +398,20 @@ export default function Relatorios({ session, tenant }) {
                   return (
                     <tr key={v.id} className="hover:bg-gray-800/50 print:hover:bg-transparent">
                       <td className="p-4 font-bold text-white print:text-black">
-                        {v.marca} {v.modelo} <span className="text-xs text-gray-400 font-normal">({v.versao})</span>
+                        {v.marca} {v.modelo}{' '}
+                        {v.versao && <span className="text-xs text-gray-400 font-normal">({v.versao})</span>}
                       </td>
                       <td className="p-4 text-gray-300 print:text-gray-700">{dataFormatada}</td>
                       <td className="p-4 text-right font-black text-white print:text-black">
                         {Number(v.preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                       </td>
-                      <td className="p-4 text-right font-black text-emerald-400 print:text-emerald-600">
+                      <td
+                        className={`p-4 text-right font-black ${
+                          v.lucroLiquido >= 0
+                            ? 'text-emerald-400 print:text-emerald-600'
+                            : 'text-red-400 print:text-red-600'
+                        }`}
+                      >
                         {Number(v.lucroLiquido).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                       </td>
                     </tr>

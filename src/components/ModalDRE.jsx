@@ -88,14 +88,13 @@ export default function ModalFinanceiroVeiculo({ veiculo, tenantId, onClose, onS
   const lucroLiquido = valorVendaNum - totalCusto;
   const margemLucro = valorVendaNum > 0 ? (lucroLiquido / valorVendaNum) * 100 : 0;
 
-  const handleSalvar = async (e) => {
-    e.preventDefault();
+  const executarSalvamento = async (fecharVenda = false) => {
     setLoading(true);
 
     try {
       const valorVendaCalculado = converterParaNumero(valorVendaRealFmt);
-      const foiVendido = valorVendaCalculado > 0;
-      const novoStatus = foiVendido ? 'Vendido' : 'Disponível';
+      const foiVendido = fecharVenda && valorVendaCalculado > 0;
+      const novoStatus = foiVendido ? 'Vendido' : (veiculo.status === 'Vendido' && !fecharVenda ? 'Disponível' : (veiculo.status || 'Disponível'));
 
       const payload = {
         tenant_id: tenantId,
@@ -109,7 +108,7 @@ export default function ModalFinanceiroVeiculo({ veiculo, tenantId, onClose, onS
         comissao_vendedor: converterParaNumero(comissaoVendedorFmt),
         forma_pagamento: formaPagamento,
         banco_destino: bancoDestino,
-        status_venda: novoStatus,
+        status_venda: foiVendido ? 'Vendido' : 'Em Acompanhamento',
         observacoes: observacoes
       };
 
@@ -120,25 +119,36 @@ export default function ModalFinanceiroVeiculo({ veiculo, tenantId, onClose, onS
 
       if (errorFin) throw errorFin;
 
-      // 2. Atualiza o status do veículo no estoque (se vendido, remove o destaque da Home)
-      const { error: errorVeiculo } = await supabase
-        .from('veiculos')
-        .update({ 
-          status: novoStatus,
-          destaque_home: foiVendido ? false : veiculo.destaque_home
-        })
-        .eq('id', veiculo.id);
+      // 2. Atualiza o status do veículo apenas quando fechar a venda (ou se for reaberto)
+      if (fecharVenda || veiculo.status === 'Vendido') {
+        const { error: errorVeiculo } = await supabase
+          .from('veiculos')
+          .update({ 
+            status: novoStatus,
+            destaque_home: foiVendido ? false : veiculo.destaque_home
+          })
+          .eq('id', veiculo.id);
 
-      if (errorVeiculo) throw errorVeiculo;
+        if (errorVeiculo) throw errorVeiculo;
+      }
 
-      alert(`DRE e fechamento da venda salvos com sucesso! Status do veículo: ${novoStatus.toUpperCase()}`);
+      alert(
+        foiVendido
+          ? `DRE e fechamento da venda salvos com sucesso! Status do veículo: ${novoStatus.toUpperCase()}`
+          : 'DRE salva com sucesso! O veículo continua disponível para acompanhamento de margem e custos.'
+      );
       if (onSave) onSave();
       if (onClose) onClose();
     } catch {
-      alert('Erro ao salvar o fechamento financeiro. Tente novamente.');
+      alert('Erro ao salvar os dados financeiros. Tente novamente.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSalvar = async (e) => {
+    e.preventDefault();
+    await executarSalvamento(true);
   };
 
   return (
@@ -174,7 +184,7 @@ export default function ModalFinanceiroVeiculo({ veiculo, tenantId, onClose, onS
               />
             </div>
             <div>
-              <label style={{ fontSize: '13px', color: '#ccc', display: 'block', marginBottom: '6px' }}>Valor Real da Venda R$:</label>
+              <label style={{ fontSize: '13px', color: '#ccc', display: 'block', marginBottom: '6px' }}>Valor Real / Previsto da Venda R$:</label>
               <input 
                 type="text" 
                 value={valorVendaRealFmt} 
@@ -250,9 +260,29 @@ export default function ModalFinanceiroVeiculo({ veiculo, tenantId, onClose, onS
           </div>
 
           {/* BOTÕES DE AÇÃO */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-            <button type="button" onClick={onClose} style={{ padding: '10px 20px', backgroundColor: '#334155', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer' }}>Cancelar</button>
-            <button type="submit" disabled={loading} style={{ padding: '10px 24px', backgroundColor: '#2563eb', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}>{loading ? 'Salvando...' : 'Salvar Fechamento'}</button>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{ padding: '10px 18px', backgroundColor: '#334155', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer' }}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => executarSalvamento(false)}
+              style={{ padding: '10px 18px', backgroundColor: '#0284c7', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}
+            >
+              {loading ? 'Salvando...' : 'Salvar DRE (Sem Fechar)'}
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              style={{ padding: '10px 24px', backgroundColor: '#2563eb', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}
+            >
+              {loading ? 'Salvando...' : 'Salvar Fechamento'}
+            </button>
           </div>
         </form>
       </div>

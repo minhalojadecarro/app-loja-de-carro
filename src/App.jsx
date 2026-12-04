@@ -29,17 +29,23 @@ function AppContent() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Intercepta tokens de recuperação de senha ou erros do Supabase na URL (Hash)
+  // Intercepta tokens de recuperação de senha ou acesso na raiz e redireciona para a tela correta
   useEffect(() => {
     const hash = window.location.hash;
     if (hash) {
-      const hashParams = new URLSearchParams(hash.substring(1));
+      // Limpa o caractere '#' inicial para ler os parâmetros corretamente
+      const cleanHash = hash.startsWith('#') ? hash.substring(1) : hash;
+      const hashParams = new URLSearchParams(cleanHash);
       const type = hashParams.get('type');
       const error = hashParams.get('error');
+      const accessToken = hashParams.get('access_token');
 
-      // Se for um fluxo de recuperação válido, redireciona para a tela de redefinição de senha
-      if (type === 'recovery') {
-        navigate('/atualizar-senha' + hash);
+      // Se for recuperação ou tiver access_token na raiz, força o redirecionamento para o HashRouter do reset-password
+      if (type === 'recovery' || accessToken) {
+        // Se a URL atual ainda não estiver na rota de reset, redireciona mantendo os parâmetros no hash
+        if (!window.location.hash.includes('reset-password')) {
+          window.location.href = `/#/reset-password${hash.startsWith('#') ? hash : '#' + hash}`;
+        }
         return;
       }
 
@@ -68,7 +74,7 @@ function AppContent() {
     try {
       const { data: profileData } = await supabase
         .from('profiles')
-        .select('is_admin, foto_perfil_url, nome')
+        .select('is_admin, nome')
         .eq('id', userId)
         .maybeSingle();
 
@@ -136,15 +142,17 @@ function AppContent() {
 
     fetchAdminMaster();
 
-    const handleInstantUpdate = () => {
+    const handleInstantUpdate = (event) => {
       if (!isAdmin) {
-        const novaLogo = localStorage.getItem('tenant_logo_cache');
-        const novoNome = localStorage.getItem('tenant_nome_cache');
-        
-        setTenantData(prev => ({
+        const novaLogo = event?.detail?.logo_url || localStorage.getItem('tenant_logo_cache');
+        const novaFoto = event?.detail?.foto_perfil_url || localStorage.getItem('tenant_foto_perfil_cache');
+        const novoNome = event?.detail?.nome_loja || localStorage.getItem('tenant_nome_cache');
+
+        setTenantData((prev) => ({
           ...prev,
           logo_url: novaLogo || prev?.logo_url,
-          nome_loja: novoNome || prev?.nome_loja
+          foto_perfil_url: novaFoto || prev?.foto_perfil_url,
+          nome_loja: novoNome || prev?.nome_loja,
         }));
       }
     };
@@ -208,8 +216,8 @@ function AppContent() {
     ? adminNome 
     : (tenantData?.nome_loja || adminNome);
 
-  // Definição dinâmica da imagem de capa OG para o Helmet na raiz/home
-  const fotoPerfilUser = userProfile?.foto_perfil_url || null;
+  // Fonte única da foto de perfil: tabela tenants
+  const fotoPerfilUser = tenantData?.foto_perfil_url || null;
 
   const currentPath = location.pathname;
   const homeTargetSlug = session && !isAdmin && tenantData?.slug ? `/${tenantData.slug}` : "/";
@@ -382,7 +390,12 @@ function AppContent() {
                 >
                   <div className={`w-10 h-10 rounded-full ${isAdmin ? 'bg-amber-600 border-2 border-amber-400' : 'bg-blue-600 border-2 border-blue-400'} flex items-center justify-center overflow-hidden text-white font-bold shadow-md`}>
                     {fotoPerfilUser ? (
-                      <img src={fotoPerfilUser} alt="Avatar" className="w-full h-full object-cover" />
+                      <img
+                        key={fotoPerfilUser}
+                        src={fotoPerfilUser}
+                        alt="Avatar"
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
                       <span>{nomeExibicao.charAt(0).toUpperCase()}</span>
                     )}
@@ -394,12 +407,23 @@ function AppContent() {
                     onMouseLeave={() => setProfileMenuOpen(false)}
                     className="absolute right-0 mt-2 w-64 max-h-[85vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl py-3 z-50 scrollbar-thin scrollbar-thumb-slate-700"
                   >
-                    <div className="px-4 py-2 border-b border-slate-800 mb-2">
+                    <div className="px-4 py-2 border-b border-slate-800 mb-1.5">
                       <p className="text-xs font-bold text-white truncate">{nomeExibicao}</p>
                       <p className="text-[11px] text-gray-400 truncate">{session.user.email}</p>
                       <span className={`inline-block mt-2 text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded ${isAdmin ? 'bg-amber-950 text-amber-400 border border-amber-800' : 'bg-blue-950 text-blue-400 border border-blue-800'}`}>
                         {isAdmin ? 'ADMINISTRADOR' : `Plano: ${tenantData?.plano || 'Gratuito'}`}
                       </span>
+                    </div>
+
+                    {/* CONFIGURAÇÕES DA CONTA LOGO ABAIXO DO PERFIL */}
+                    <div className="px-2 pb-2 mb-2 border-b border-slate-800">
+                      <Link
+                        to="/configuracoes"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-sky-300 bg-slate-800/60 hover:bg-slate-800 hover:text-white transition flex items-center gap-2.5"
+                      >
+                        <span>⚙️</span> Configuracoes da Conta
+                      </Link>
                     </div>
 
                     <div className="px-3 py-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">
@@ -475,7 +499,7 @@ function AppContent() {
                     <div className="border-t border-slate-800 my-2"></div>
 
                     <div className="px-3 py-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                      Configurações e Conta
+                      Conta e Assinatura
                     </div>
 
                     {isAdmin && (
@@ -487,14 +511,6 @@ function AppContent() {
                         <span>🏢</span> Gestao de Lojas (Admin)
                       </Link>
                     )}
-
-                    <Link
-                      to="/configuracoes"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="w-full text-left px-4 py-2 text-xs font-medium text-gray-300 hover:bg-slate-800 hover:text-white transition flex items-center gap-2.5"
-                    >
-                      <span>⚙️</span> Configuracoes da Conta
-                    </Link>
 
                     <Link
                       to="/planos"

@@ -606,7 +606,7 @@ export default function Home({ session, tenant, adminLogo }) {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="space-y-3">
-              <span className="inline-block bg-white text-blue-600 text-2xl font-black px-4 py-1.5 rounded-xl shadow-md font-mono mb-3">
+              <span className="inline-block bg-blue-950/80 text-blue-400 border border-blue-800/60 text-sm font-black px-3.5 py-1.5 rounded-xl font-mono mb-2">
                 1º Passo
               </span>
               <h3 className="text-xl font-bold">Crie sua Conta</h3>
@@ -616,7 +616,7 @@ export default function Home({ session, tenant, adminLogo }) {
             </div>
 
             <div className="space-y-3">
-              <span className="inline-block bg-white text-blue-600 text-2xl font-black px-4 py-1.5 rounded-xl border border-blue-200 shadow-lg font-mono mb-3">
+              <span className="inline-block bg-blue-950/80 text-blue-400 border border-blue-800/60 text-sm font-black px-3.5 py-1.5 rounded-xl font-mono mb-2">
                 2º Passo
               </span>
               <h3 className="text-xl font-bold">Adicione seus Carros</h3>
@@ -626,7 +626,7 @@ export default function Home({ session, tenant, adminLogo }) {
             </div>
 
             <div className="space-y-3">
-              <span className="inline-block bg-white text-blue-600 text-2xl font-black px-4 py-1.5 rounded-xl shadow-md font-mono mb-3">
+              <span className="inline-block bg-blue-950/80 text-blue-400 border border-blue-800/60 text-sm font-black px-3.5 py-1.5 rounded-xl font-mono mb-2">
                 3º Passo
               </span>
               <h3 className="text-xl font-bold">Divulgue e Venda</h3>

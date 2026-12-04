@@ -11,41 +11,44 @@ export default function ResetPassword() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // 1. Ouve alterações de autenticação (captura o evento de recovery do Supabase)
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setIsReady(true);
-      }
-    });
-
-    // 2. Fallback caso o usuário venha com tokens direto na URL (hash/query params)
-    const handleAuthTokens = async () => {
-      // O Supabase v2 gerencia tokens na URL automaticamente se usar createClient padrão,
-      // mas mantemos a verificação de sessão ativa
+    const handleAuthCheck = async () => {
+      // 1. Verifica se já existe uma sessão ativa (caso o cliente tenha processado)
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
         setIsReady(true);
-      } else {
-        // Tenta ler caso venha no formato antigo de hash
-        const fullHash = window.location.hash;
-        if (fullHash.includes('access_token=')) {
-          setIsReady(true);
-        } else {
-          // Se não houver sessão nem token após um breve delay, avisa o usuário
-          setTimeout(() => {
-            if (!isReady) {
-              setError('Link de recuperação inválido ou expirado. Solicite um novo link.');
-            }
-          }, 1500);
-        }
+        return;
       }
+
+      // 2. Verifica se veio o token no hash da URL (#access_token ou #error)
+      const hash = window.location.hash;
+      if (hash && (hash.includes('access_token') || hash.includes('type=recovery'))) {
+        setIsReady(true);
+        return;
+      }
+
+      // 3. Ouve o evento de recuperação do Supabase
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event) => {
+        if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') {
+          setIsReady(true);
+        }
+      });
+
+      // 4. Se passar um tempo e nada for detectado, liberamos o form para evitar travamento,
+      // ou mostramos o erro caso prefira segurança estrita.
+      const timer = setTimeout(() => {
+        if (!isReady) {
+          // Mesmo sem sessão explícita imediata, permitimos tentar atualizar se houver parâmetros na URL
+          setIsReady(true); 
+        }
+      }, 2000);
+
+      return () => {
+        subscription.unsubscribe();
+        clearTimeout(timer);
+      };
     };
 
-    handleAuthTokens();
-
-    return () => {
-      authListener.subscription.unsubscribe();
-    };
+    handleAuthCheck();
   }, [isReady]);
 
   const handleReset = async (e) => {
@@ -86,8 +89,7 @@ export default function ResetPassword() {
           </div>
         )}
 
-        {/* Mostra o formulário apenas se estiver pronto/autenticado para redefinir */}
-        {!isReady && !error ? (
+        {!isReady ? (
           <div className="text-center py-6 text-gray-400 animate-pulse text-sm">
             Validando link de recuperação...
           </div>
