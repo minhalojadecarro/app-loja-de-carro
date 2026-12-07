@@ -273,6 +273,10 @@ export default function Home({ session, tenant, adminLogo }) {
           <h2 className="text-3xl sm:text-4xl font-extrabold text-white mt-3 tracking-tight">
             Divulgue seus veículos com seu próprio classificado
           </h2>
+
+          <p className="text-gray-400 text-base sm:text-lg max-w-2xl mx-auto mt-3 leading-relaxed">
+            Tenha seu link exclusivo, compartilhe no WhatsApp e gerencie seu estoque sem complicação
+          </p>
         </div>
 
         {loadingDestaques ? (
